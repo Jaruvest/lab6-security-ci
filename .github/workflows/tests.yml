@@ -1,0 +1,40 @@
+name: Automated Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest requests hypothesis
+
+      - name: Start demo API server
+        run: |
+          python demo_api/server.py &
+          HEALTH="http://127.0.0.1:8000/api/health"
+          for i in $(seq 1 20); do
+            if curl -sf "$HEALTH" > /dev/null; then
+              echo "Demo API is ready"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          echo "Demo API failed to start"
+          exit 1
+
+      - name: Run tests
+        run: python -m pytest -v
